@@ -17,16 +17,12 @@ class LoginView(generics.GenericAPIView):
         params = request.data
         username = params['username']
         password = params['password']
-        print(f'username: {username}')
 
         user = authenticate(request, username=username, password=password)
-        print(f'user: {user}')
         if user is not None:
             login(request, user)
-            print(f'Log in worked')
             return JsonResponse({'status': 'success', 'message': 'Logged in successfully'}, status=200)
 
-        print(f'Not logged in')
         return JsonResponse({'status': 'error', 'message': 'Invalid username or password'}, status=401)
 
 
@@ -39,24 +35,17 @@ class RegisterView(generics.GenericAPIView):
         params = request.data
         username = params['username']
         password = params['password']
-        print(f'username: {username}')
-        print(f'password: {password}')
 
         try:
             User.objects.create_user(username=username, password=password)
-            print("User created successfully")
         except IntegrityError:
-            print(f'Not logged in')
             return JsonResponse({'status': 'error', 'message': 'Username already exists'}, status=401)
 
         authenticated_user = authenticate(username=username, password=password)
-        print(f'user: {authenticated_user}')
         if authenticated_user is not None:
             login(request, authenticated_user)
-            print(f'Sign up worked')
             return JsonResponse({'status': 'success', 'message': 'Signed up and logged in successfully'}, status=200)
 
-        print(f'Not logged in')
         return JsonResponse({'status': 'error', 'message': 'Invalid username or password'}, status=401)
 
 
@@ -81,8 +70,6 @@ class LogoutView(generics.GenericAPIView):
 class CheckLoginStatusView(generics.GenericAPIView):
     @staticmethod
     def get(request):
-        print(f"Received CSRF token header: {request.headers.get('X-CSRFToken')}")
-        print(f"Cookie CSRF token: {request.COOKIES.get('csrftoken')}")
         if request.user.is_authenticated:
             return JsonResponse({"is_logged_in": True, "username": request.user.username}, status=200)
         else:

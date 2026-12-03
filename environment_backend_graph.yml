@@ -1,0 +1,41 @@
+name: dyhealthnet_backend_graph
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - numpy<2
+  - pandas
+  - scipy
+  - numba
+  - llvmlite
+  - networkx
+  - matplotlib
+  - seaborn
+  - scikit-learn
+  - pyarrow
+  - xarray
+  - sqlalchemy
+  - statsmodels
+  - pingouin
+  - django=5.0.*
+  - django-cors-headers
+  - django-environ
+  - djangorestframework
+  - drf-spectacular
+  - psycopg2-binary
+  - celery
+  - requests
+  - cryptography
+  - python-igraph
+  - leidenalg
+  - graph-tool
+  - pip:
+      - django-extensions
+      - django-allauth
+      - django-redis
+      - gunicorn
+      - PyJWT
+      - pandas-flavor
+      - patsy
+      - tabulate

@@ -26,11 +26,13 @@ pandas==2.2.3
 # networkx: bumped from 3.4.2 to satisfy moDiNA's networkx>=3.5 requirement
 networkx==3.5
 
-# modina (network.utils.data_manager.combine_data / compute_association_scores_new) stack
-napypi==1.1.7
+# modina stack (network.utils.data_manager.combine_data / manage.py compute_association_scores)
+# (moDiNA itself requires napypi>=1.1.9)
+napypi==2.1
 python-igraph==1.0.0
-torch
+torch==2.13.0
 
 # metagraph community detection (network/views/metagraph.py)
 leidenalg==0.12.0
-scikit-learn
+# hsbm additionally needs graph-tool, which is conda-forge only (no pip wheel) - see environment.yml.
+# Without it every other clustering method still works; hsbm returns a 503.

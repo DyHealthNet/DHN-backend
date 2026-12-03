@@ -1,5 +1,3 @@
-import random
-
 import pandas as pd
 from django.http import JsonResponse, HttpResponse
 from rest_framework import generics

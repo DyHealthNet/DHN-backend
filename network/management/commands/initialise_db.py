@@ -1,6 +1,5 @@
 from django.core.management.base import BaseCommand
 import sys
-import pandas as pd
 import network.utils.db_utils as db_utils
 import environ
 import subprocess

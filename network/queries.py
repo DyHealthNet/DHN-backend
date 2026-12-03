@@ -175,7 +175,7 @@ def _get_flat_edge_models(context_id=None, test_type=None):
     return [(table_name, create_dynamic_model(EdgesContextBase, table_name))]
 
 
-def get_node_network_new(query_id, thresh=None, limit=None, per_type=None, context_id=None, test_type=None):
+def get_node_network(query_id, thresh=None, limit=None, per_type=None, context_id=None, test_type=None):
     """
     Extract the neighborhood of a single node from the flat table structure.
     When context_id is given, queries the single per-context edge table instead of
@@ -207,7 +207,7 @@ def get_node_network_new(query_id, thresh=None, limit=None, per_type=None, conte
         if per_type:
             # Apply the limit separately within each neighbor node's node_group, so that
             # nodes from less-significant groups aren't crowded out by a single group's
-            # strongest hits (see get_node_network_new docstring).
+            # strongest hits (see get_node_network docstring).
             neighbor_ids = {
                 edge['target'] if edge['source'] == query_id else edge['source']
                 for edge in candidate_links
@@ -251,7 +251,7 @@ def get_node_network_new(query_id, thresh=None, limit=None, per_type=None, conte
     return edges, nodes, [], message
 
 
-def get_group_network_new(query_ids, thresh=None, limit=None, context_id=None, test_type=None):
+def get_group_network(query_ids, thresh=None, limit=None, context_id=None, test_type=None):
     """
     Extract the subgraph among a group of nodes from the flat table structure.
     When context_id is given, queries the single per-context edge table instead of
@@ -292,7 +292,7 @@ def get_group_network_new(query_ids, thresh=None, limit=None, context_id=None, t
     return edges, nodes, []
 
 
-def get_whole_network_new(stat_type=None, thresh=None, limit=None, sort=True, context_id=None):
+def fetch_whole_network_edges(stat_type=None, thresh=None, limit=None, sort=True, context_id=None):
     """
     Extract the complete network from the flat table structure.
 
@@ -321,9 +321,6 @@ def get_whole_network_new(stat_type=None, thresh=None, limit=None, sort=True, co
               order otherwise.
             - nodes: Set of all node IDs from the selected edges
     """
-    from math import ceil
-    from collections import defaultdict
-
     if context_id is not None:
         edge_type_label, stat_type = resolve_context_edge_table(context_id)
     elif stat_type == 'parametric':
@@ -423,7 +420,7 @@ def get_whole_network_new(stat_type=None, thresh=None, limit=None, sort=True, co
 
     elapsed = time.perf_counter() - start
     logger.info(
-        f"get_whole_network_new ({stat_type}) retrieved {len(candidate_links)} candidate edges "
+        f"fetch_whole_network_edges ({stat_type}) retrieved {len(candidate_links)} candidate edges "
         f"and {len(nodes)} nodes in {elapsed:.3f}s "
         f"[extract_from_db={t_extract:.3f}s format_output={t_format:.3f}s]"
     )
@@ -434,7 +431,7 @@ def get_whole_network_new(stat_type=None, thresh=None, limit=None, sort=True, co
 def get_whole_network(test_type=None, thresh=None, limit=None, per_node_limit=None, density=None, context_id=None):
     """
     Extract the complete network for a single stat type (parametric or nonparametric)
-    from the flat table structure, built on top of get_whole_network_new().
+    from the flat table structure, built on top of fetch_whole_network_edges().
 
     Args:
         test_type: Which edge table to query - 'parametric' or 'nonparametric'.
@@ -445,7 +442,7 @@ def get_whole_network(test_type=None, thresh=None, limit=None, per_node_limit=No
         density: Desired network density (optional, overrides thresh and limit)
         context_id: When given, restricts the whole network to a single precomputed
             per-context edge table instead of the global tables (see
-            get_whole_network_new/resolve_context_edge_table). The node universe
+            fetch_whole_network_edges/resolve_context_edge_table). The node universe
             (all patients' variables) is unaffected by context — only which
             patient subset the edge statistics were computed over.
 
@@ -470,7 +467,7 @@ def get_whole_network(test_type=None, thresh=None, limit=None, per_node_limit=No
     # p_value LIMIT) regardless of the sort argument, so this only needs to force a
     # Python-side sort for the unbounded (limit=None) + per_node_limit combination.
     needs_sort = limit is None and per_node_limit is not None
-    candidate_links, _ = get_whole_network_new(
+    candidate_links, _ = fetch_whole_network_edges(
         stat_type=test_type, thresh=thresh, limit=limit, sort=needs_sort, context_id=context_id,
     )
 

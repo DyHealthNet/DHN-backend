@@ -47,11 +47,18 @@ def _create_context_table(table_name: str, conn):
 def delete_context_tables(context_id: str):
     conn = connection
     cursor = conn.cursor()
-    cursor.execute(f"""
+    # Exact match on edges_{test_type}_{context_id} (see insert_context). Not a LIKE
+    # pattern: '_' is a LIKE wildcard, so 'edges_%_1' also matched context 11, 21, 101, ...
+    # and deleting one context dropped the edge tables of others.
+    cursor.execute(
+        """
         SELECT table_name
         FROM information_schema.tables
-        WHERE table_name LIKE 'edges_%_{context_id}'
-    """)
+        WHERE table_schema = current_schema()
+          AND table_name = ANY(%s)
+        """,
+        [[f'edges_{test_type}_{int(context_id)}' for test_type in ('parametric', 'nonparametric')]],
+    )
     tables = cursor.fetchall()
     logger.debug(f"Deleting {len(tables)} tables for context {context_id}")
     for table in tables:

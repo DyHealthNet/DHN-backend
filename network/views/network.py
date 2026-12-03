@@ -28,7 +28,7 @@ class GetNetworkView(generics.GenericAPIView):
         # retrieve nodes & edges from the flat schema (node_type/test_columns are no-ops here -
         # the new schema has no per-node-type tables or per-correction-method columns to select)
         start = timeit.default_timer()
-        edges, nodes, externals, message = get_node_network_new(request_load["query_id"],
+        edges, nodes, externals, message = get_node_network(request_load["query_id"],
                                                 thresh=request_load["significance_thresh"],
                                                 limit=request_load["limit"], per_type=request_load["per_type"],
                                                 test_type=request_load["test_type"])
@@ -77,7 +77,7 @@ class GetNetworkContextView(LoginRequiredMixin, generics.GenericAPIView):
 
         start = timeit.default_timer()
         try:
-            edges, nodes, externals, message = get_node_network_new(
+            edges, nodes, externals, message = get_node_network(
                 request_load["query_id"],
                 thresh=request_load["significance_thresh"],
                 limit=request_load["limit"],
@@ -128,7 +128,7 @@ class GetGroupNetworkView(generics.GenericAPIView):
         # retrieve nodes & edges from the flat schema (no limit here - the old call for this
         # view never had one either; test_columns is a no-op, see GetNetworkView)
         start = timeit.default_timer()
-        edges, nodes, externals = get_group_network_new(request_load["query_ids"],
+        edges, nodes, externals = get_group_network(request_load["query_ids"],
                                                          thresh=request_load["significance_thresh"], limit=None,
                                                          test_type=request_load["test_type"])
         logger.debug(f"Retrieved nodes and edges in {timeit.default_timer() - start} seconds")
@@ -174,7 +174,7 @@ class GetGroupNetworkContextView(LoginRequiredMixin, generics.GenericAPIView):
                                                get_context_value=True, get_spanning_tree=True)
         start = timeit.default_timer()
         try:
-            edges, nodes, externals = get_group_network_new(
+            edges, nodes, externals = get_group_network(
                 request_load["query_ids"],
                 thresh=request_load["significance_thresh"],
                 limit=None,

@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema, OpenApiTypes, OpenApiParameter, OpenApiExample, OpenApiResponse
+from drf_spectacular.utils import extend_schema, OpenApiTypes, OpenApiParameter, OpenApiResponse
 
 get_table_schema = extend_schema(
         summary="Returns data statistics to be plotted in the Overview Table",

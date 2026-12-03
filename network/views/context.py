@@ -237,26 +237,6 @@ class DeleteUserContext(generics.GenericAPIView):
         return JsonResponse({'status': 'success', 'message': 'Context deleted successfully'}, status=200)
 
 
-# In case you have accidentally deleted the UserContextLink but not the Context(s), not frontend accessible
-# Does this need OPENAPI specification if not accessible via API call? No.
-class DeleteContext(generics.GenericAPIView):
-    login_url = settings.FRONTEND_HOME_URL
-
-    @staticmethod
-    def delete(context_id):
-        if context_id is None:
-            return HttpResponseBadRequest('No data provided.', status=400)
-
-        # remove the context from the context table also
-        try:
-            Context.objects.get(context_id=int(context_id)).delete()
-        except UserContextLink.DoesNotExist:
-            return HttpResponseBadRequest('Context not found.', status=404)
-        delete_context_tables(context_id)
-
-        return JsonResponse({'status': 'success', 'message': 'Context deleted successfully'}, status=200)
-
-
 @extend_schema_view(get=variable_info_schema)
 class VariableInfoView(generics.GenericAPIView):
     data_manager: DataManager = None

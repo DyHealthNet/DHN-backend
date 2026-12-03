@@ -1,0 +1,19 @@
+name: dhn-backend2
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  # hsbm community detection (network/views/metagraph.py, _run_hsbm_clustering).
+  # graph-tool has no pip wheel, conda-forge only. It is listed BEFORE the pip block on
+  # purpose: conda-forge's graph-tool brings its own numpy/scipy build, and the pip block
+  # (installed last) must win so numba/numba-scipy/napypi get their exact pins.
+  # If you `conda install`/`conda update` anything into this env later, re-run
+  #   pip install --force-reinstall --no-deps numpy==1.26.4 scipy==1.11.0
+  # and restart any running `manage.py runserver` / celery worker.
+  - graph-tool=2.98
+  - pip
+  - pip:
+      - -r requirements.txt
+# moDiNA isn't on PyPI - after creating this env, install it from your local checkout:
+#   pip install -e /path/to/moDiNA --no-deps

@@ -1,12 +1,8 @@
-import json
-import importlib
 import heapq
-from math import ceil
+import random
+from contextlib import contextmanager
 import time
-import timeit
-from datetime import datetime
 from collections import defaultdict
-from pathlib import Path
 
 import igraph as ig
 import leidenalg
@@ -14,15 +10,11 @@ import numpy as np
 import pandas as pd
 from django.apps import apps
 from django.conf import settings
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 from django.http import JsonResponse, HttpResponseBadRequest
-from django.db.models import Value
-from django.db.models.functions import Least, Coalesce
 from rest_framework import generics
-from drf_spectacular.utils import extend_schema_view
 
-from network.models import UserContextLink, Context
+from network.models import UserContextLink
 from network.queries import *
 from network.schemas.network_schemas import *
 
@@ -31,7 +23,7 @@ import logging
 logger = logging.getLogger('network')
 
 DEFAULT_LEIDEN_RESOLUTIONS = [0.2, 0.5, 1.0, 1.5, 2.0, 3.0]
-SUPPORTED_COMMUNITY_METHODS = ('louvain', 'leiden', 'recursive_leiden', 'agglomerative', 'infomap', 'hierarchical_infomap', 'hsbm')
+SUPPORTED_COMMUNITY_METHODS = ('louvain', 'leiden', 'infomap', 'hsbm')
 
 def resolution_to_key(value):
     """Normalize resolution keys so 1.0 and 3.0 keep one decimal."""
@@ -254,15 +246,30 @@ def _assign_membership(graph, membership):
 def _singleton_membership(graph):
     return list(range(graph.vcount()))
 
+@contextmanager
+def _seeded_igraph_rng(seed):
+    """Make igraph's built-in algorithms (community_multilevel, community_infomap) reproducible.
+
+    Unlike leidenalg, these take no `seed` argument -- they draw from igraph's
+    process-global RNG (Python's `random` module by default). Swap in a private
+    seeded generator for the duration of the call and restore the default
+    afterwards, so other igraph users in this process aren't affected.
+    """
+    ig.set_random_number_generator(random.Random(seed))
+    try:
+        yield
+    finally:
+        ig.set_random_number_generator(random)
+
 def run_community_clustering(graph, method='leiden', resolution=1.0, seed=42):
     method = (method or 'leiden').strip().lower()
 
     if method == 'leiden':
         return _run_leiden_clustering(graph, resolution=resolution, seed=seed)
     if method == 'louvain':
-        return _run_louvain_clustering(graph)
+        return _run_louvain_clustering(graph, seed=seed)
     if method == 'infomap':
-        return _run_infomap_clustering(graph)
+        return _run_infomap_clustering(graph, seed=seed)
     if method == 'hsbm':
         return _run_hsbm_clustering(graph, seed=seed)
 
@@ -274,7 +281,7 @@ def run_community_clustering(graph, method='leiden', resolution=1.0, seed=42):
 # inference it's expensive enough to matter).
 RESOLUTION_INDEPENDENT_METHODS = frozenset({'louvain', 'infomap', 'hsbm'})
 
-def _run_infomap_clustering(graph, trials=10):
+def _run_infomap_clustering(graph, trials=10, seed=42):
     """Run flat Infomap via python-igraph's built-in community_infomap."""
     if graph.vcount() == 0:
         return {}, 'none'
@@ -282,7 +289,8 @@ def _run_infomap_clustering(graph, trials=10):
     if graph.ecount() == 0:
         return _assign_membership(graph, _singleton_membership(graph)), 'infomap'
 
-    communities = graph.community_infomap(edge_weights=graph.es['weight'] if graph.ecount() else None, trials=trials)
+    with _seeded_igraph_rng(seed):
+        communities = graph.community_infomap(edge_weights=graph.es['weight'] if graph.ecount() else None, trials=trials)
     return _assign_membership(graph, communities.membership), 'infomap'
 
 def _run_hsbm_clustering(graph, seed=42):
@@ -324,13 +332,16 @@ def _run_hsbm_clustering(graph, seed=42):
 
     state = gt.minimize_nested_blockmodel_dl(
         gt_graph,
-        base_state=gt.WeightedBlockState,
-        state_args={'deg_corr': True},
         # Fit on the actual -log10(p)*|effect size| edge weights (real-valued
         # covariate), not just unweighted topology -- otherwise hsbm ignores
         # the same significance/effect-size signal that Leiden/Louvain/Infomap
-        # all use.
-        base_state_args={'rec': [gt_graph.ep.weight], 'rec_types': ['real-exponential']},
+        # all use. graph-tool has no separate weighted state class: weights go
+        # into the (default) BlockState via `recs`/`rec_types`.
+        state_args={
+            'deg_corr': True,
+            'recs': [gt_graph.ep.weight],
+            'rec_types': ['real-exponential'],
+        },
     )
     blocks = state.get_bs()[0]  # finest level, matching Leiden/Louvain's flat output
     raw_membership = [int(blocks[vertex]) for vertex in gt_graph.vertices()]
@@ -361,14 +372,15 @@ def _run_leiden_clustering(graph, resolution=1.0, seed=42):
 
     return _assign_membership(graph, partition.membership), 'leiden'
 
-def _run_louvain_clustering(graph):
+def _run_louvain_clustering(graph, seed=42):
     if graph.vcount() == 0:
         return {}, 'none'
 
     if graph.ecount() == 0:
         return _assign_membership(graph, _singleton_membership(graph)), 'louvain'
 
-    communities = graph.community_multilevel(weights=graph.es['weight'])
+    with _seeded_igraph_rng(seed):
+        communities = graph.community_multilevel(weights=graph.es['weight'])
     return _assign_membership(graph, communities.membership), 'louvain'
 
 

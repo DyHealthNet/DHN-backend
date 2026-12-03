@@ -18,9 +18,7 @@ from django.contrib import admin
 from django.urls import include, path
 # Added for OpenAPI
 from drf_spectacular.views import SpectacularAPIView
-from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
-
-from network import views
+from drf_spectacular.views import SpectacularSwaggerView
 
 
 urlpatterns = [

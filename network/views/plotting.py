@@ -1,5 +1,6 @@
 import timeit
 from math import ceil
+import numpy as np
 
 from django.core.cache import cache
 from django.http import JsonResponse

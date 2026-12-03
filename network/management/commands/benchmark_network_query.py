@@ -2,13 +2,13 @@ import gc
 import time
 import logging
 from django.core.management.base import BaseCommand
-from network.queries import get_whole_network_new
+from network.queries import fetch_whole_network_edges
 
 logger = logging.getLogger('network')
 
 
 class Command(BaseCommand):
-    help = "Benchmark get_whole_network_new against the parametric and nonparametric edge tables."
+    help = "Benchmark fetch_whole_network_edges against the parametric and nonparametric edge tables."
 
     def add_arguments(self, parser):
         parser.add_argument('--thresh', type=float, default=None,
@@ -43,7 +43,7 @@ class Command(BaseCommand):
 
                 start = time.perf_counter()
                 try:
-                    candidate_links, nodes = get_whole_network_new(
+                    candidate_links, nodes = fetch_whole_network_edges(
                         stat_type=stat_type, thresh=thresh, limit=limit
                     )
                     elapsed = time.perf_counter() - start

@@ -1,4 +1,3 @@
-import numpy as np
 import seaborn as sns
 
 CONTEXT_HUES = [172, 33, 122, 272, 332]
