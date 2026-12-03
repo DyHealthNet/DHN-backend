@@ -1,7 +1,21 @@
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
-
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
+from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiParameter, OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
+
+
+def status_response(description, status, message):
+    """A {status, message} JSON response, the shape all of these views answer with."""
+    return OpenApiResponse(
+        response={
+            'type': 'object',
+            'properties': {
+                'status': {'type': 'string'},
+                'message': {'type': 'string'},
+            },
+        },
+        description=description,
+        examples=[OpenApiExample(name=description, value={'status': status, 'message': message})],
+    )
+
 
 login_schema = extend_schema(
     summary="Logs in user",
@@ -10,62 +24,24 @@ login_schema = extend_schema(
         OpenApiParameter(
             name='csrftoken',
             description='The CSRF token provided in the request header.',
-            required=True,
+            required=False,
             type=OpenApiTypes.STR,
             location=OpenApiParameter.COOKIE,
         ),
-        OpenApiParameter(
-            name='username',
-            description='Name of user',
-            required=True,
-            type=OpenApiTypes.STR,
-            location=OpenApiParameter.QUERY,
-        ),
-        OpenApiParameter(
-            name='password',
-            description='Password of user',
-            required=True,
-            type=OpenApiTypes.STR,
-            location=OpenApiParameter.QUERY,
-        )
     ],
+    request={
+        'application/json': {
+            'type': 'object',
+            'required': ['username', 'password'],
+            'properties': {
+                'username': {'type': 'string', 'description': 'Name of user'},
+                'password': {'type': 'string', 'format': 'password', 'description': 'Password of user'},
+            },
+        },
+    },
     responses={
-        200: {
-            'description': 'Login successful.',
-            'type': 'object',
-            'properties': {
-                'status': {
-                    'type': 'string',
-                    'description': 'Status of the login attempt.',
-                },
-                'message': {
-                    'type': 'string',
-                    'description': 'Message of the login attempt.',
-                },
-            },
-            'example': {
-                'status': 'success',
-                'message': 'Logged in successfully'
-            }
-        },
-        401: {
-            'description': 'Invalid credentials or missing fields.',
-            'type': 'object',
-            'properties': {
-                'status': {
-                    'type': 'string',
-                    'description': 'Status of the login attempt.',
-                },
-                'message': {
-                    'type': 'string',
-                    'description': 'Message of the login attempt.',
-                },
-            },
-            'example': {
-                'status': 'error',
-                'message': 'Invalid username or password'
-            }
-        },
+        200: status_response('Login successful.', 'success', 'Logged in successfully'),
+        401: status_response('Invalid credentials.', 'error', 'Invalid username or password'),
     },
 )
 
@@ -77,68 +53,30 @@ register_schema = extend_schema(
         OpenApiParameter(
             name='csrftoken',
             description='The CSRF token for authentication.',
-            required=True,
+            required=False,
             type=OpenApiTypes.STR,
             location=OpenApiParameter.COOKIE,
         ),
-        OpenApiParameter(
-            name='username',
-            description='Name of user',
-            required=True,
-            type=OpenApiTypes.STR,
-            location=OpenApiParameter.QUERY,
-        ),
-        OpenApiParameter(
-            name='password',
-            description='Password of user',
-            required=True,
-            type=OpenApiTypes.STR,
-            location=OpenApiParameter.QUERY,
-        ),
     ],
+    request={
+        'application/json': {
+            'type': 'object',
+            'required': ['username', 'password'],
+            'properties': {
+                'username': {'type': 'string', 'description': 'Name of user'},
+                'password': {'type': 'string', 'format': 'password', 'description': 'Password of user'},
+            },
+        },
+    },
     responses={
-        200: {
-            'description': 'Registration successful.',
-            'type': 'object',
-            'properties': {
-                'status': {
-                    'type': 'string',
-                    'description': 'Status of the registration attempt.',
-                },
-                'message': {
-                    'type': 'string',
-                    'description': 'Message of the registration attempt.',
-                },
-            },
-            'example': {
-                'status': 'success',
-                'message': 'Registered and logged in successfully'
-            }
-        },
-        401: {
-            'description': 'Invalid credentials or missing fields.',
-            'type': 'object',
-            'properties': {
-                'status': {
-                    'type': 'string',
-                    'description': 'Status of the registration attempt.',
-                },
-                'message': {
-                    'type': 'string',
-                    'description': 'Message of the registration attempt.',
-                },
-            },
-            'example': {
-                'status': 'error',
-                'message': 'Username already exists'
-            }
-        },
+        200: status_response('Registration successful.', 'success', 'Signed up and logged in successfully'),
+        401: status_response('Username already exists.', 'error', 'Username already exists'),
     }
 )
 
 logout_schema = extend_schema(
     summary="Log out user",
-    description="Logs the current user out if they are logged in using the provided CSRF token as credentials",
+    description="Logs the current user out if they are logged in",
     parameters=[
         OpenApiParameter(
             name='csrftoken',
@@ -155,89 +93,45 @@ logout_schema = extend_schema(
             type=OpenApiTypes.STR,
         ),
     ],
+    request=None,
     responses={
-        200: {
-            'description': 'Logout successful.',
-            'type': 'object',
-            'properties': {
-                'status': {
-                    'type': 'string',
-                    'description': 'Status of the logout attempt.',
-                },
-                'message': {
-                    'type': 'string',
-                    'description': 'Message of the logout attempt.',
-                },
-            },
-            'example': {
-                'status': 'success',
-                'message': 'Logged out successfully'
-            }
-        },
-        400: {
-            'description': 'No active session to log out from.',
-            'type': 'object',
-            'properties': {
-                'status': {
-                    'type': 'string',
-                    'description': 'Status of the logout attempt.',
-                },
-                'message': {
-                    'type': 'string',
-                    'description': 'Message of the logout attempt.',
-                },
-            },
-            'example': {
-                'status': 'error',
-                'message': 'No active session to log out from'
-            }
-        }
+        200: status_response('Logout successful.', 'success', 'Logged out successfully'),
+        400: status_response('No active session to log out from.', 'error', 'No active session to log out from.'),
     }
 )
 
 check_login_schema = extend_schema(
     summary="Get the login status of the current user",
     description=(
-        "Check the login status of the current user. The provided CSRF token by the client is checked "
-        "to ensure the session is secure and if the user is logged in. (If so username is returned.) "
+        "Check the login status of the current user based on the session. (If logged in, the username "
+        "is returned.) "
     ),
     parameters=[
         OpenApiParameter(
             name='csrftoken',
             description='The CSRF token for authentication.',
-            required=True,
+            required=False,
             type=OpenApiTypes.STR,
             location=OpenApiParameter.COOKIE,
         ),
         OpenApiParameter(
             name="sessionid",
             location=OpenApiParameter.COOKIE,
-            required=True,
+            required=False,
             description="Session cookie for authentication.",
             type=OpenApiTypes.STR,
         ),
     ],
     responses={
-        200: {
-            "description": "User is logged in.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "is_logged_in": True,
-                        "username": "example_user"
-                    }
-                }
-            }
-        },
-        401: {
-            "description": "User is not logged in.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "is_logged_in": False
-                    }
-                }
-            }
-        }
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="User is logged in.",
+            examples=[OpenApiExample(name="Logged in", value={"is_logged_in": True, "username": "example_user"})],
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="User is not logged in.",
+            examples=[OpenApiExample(name="Not logged in", value={"is_logged_in": False})],
+        ),
     }
 )

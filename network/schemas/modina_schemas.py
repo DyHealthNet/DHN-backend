@@ -1,5 +1,7 @@
 from drf_spectacular.utils import extend_schema, OpenApiTypes, OpenApiParameter, OpenApiExample, OpenApiResponse
 
+from network.schemas.shared_parameters import NOT_LOGGED_IN_RESPONSE
+
 
 create_comparison_schema = extend_schema(
     summary="Start a moDiNA differential network comparison between two contexts",
@@ -30,7 +32,35 @@ create_comparison_schema = extend_schema(
             type=OpenApiTypes.STR,
         ),
     ],
-    request=OpenApiTypes.OBJECT,
+    request={
+        'application/json': {
+            'type': 'object',
+            'required': ['context1', 'context2'],
+            'properties': {
+                'context1': {'type': 'integer', 'description': 'contextValue of the first context'},
+                'context2': {'type': 'integer', 'description': 'contextValue of the second context'},
+                'filterTarget': {
+                    'type': 'string',
+                    'nullable': True,
+                    'enum': ['context-specific', 'differential', None],
+                    'description': 'What to apply the optional density filter to',
+                },
+                'filterMetric': {
+                    'type': 'string',
+                    'nullable': True,
+                    'enum': ['raw-P', 'rescaled-E', None],
+                    'description': "Required if filterTarget is 'context-specific'",
+                },
+                'filterRule': {
+                    'type': 'string',
+                    'nullable': True,
+                    'enum': ['union', 'zero', None],
+                    'description': "Required if filterTarget is 'context-specific'",
+                },
+                'filterParam': {'type': 'number', 'description': 'Filter density (default: 1)'},
+            },
+        },
+    },
     examples=[
         OpenApiExample(
             name="Example request body",
@@ -51,6 +81,7 @@ create_comparison_schema = extend_schema(
         )
     ],
     responses={
+        302: NOT_LOGGED_IN_RESPONSE,
         200: OpenApiResponse(
             description="Comparison started successfully",
             examples={
@@ -73,7 +104,7 @@ create_comparison_schema = extend_schema(
             description="One or both contexts were not found for the current user.",
         ),
         405: OpenApiResponse(
-            description="No parameters provided, or invalid filterTarget.",
+            description="No parameters provided, or invalid filterTarget, filterMetric or filterRule.",
         ),
     }
 )
@@ -90,7 +121,7 @@ comparison_status_schema = extend_schema(
         OpenApiParameter(
             name='csrftoken',
             description='CSRF token for authentication.',
-            required=True,
+            required=False,
             type=OpenApiTypes.STR,
             location=OpenApiParameter.COOKIE,
         ),
@@ -112,6 +143,8 @@ comparison_status_schema = extend_schema(
         200: OpenApiResponse(
             description="Successfully retrieved the status of the comparison\n"
                         "Can be 'PENDING', 'SUCCESS', 'FAILURE' or 'null'",
-        )
+        ),
+        302: NOT_LOGGED_IN_RESPONSE,
+        400: OpenApiResponse(description="No runId provided"),
     }
 )

@@ -1,5 +1,73 @@
 from drf_spectacular.utils import extend_schema, OpenApiTypes, OpenApiParameter, OpenApiExample, OpenApiResponse
 
+from network.schemas.shared_parameters import NOT_LOGGED_IN_RESPONSE
+
+VARIABLE_LIST = {'type': 'array', 'items': {'type': 'string'}}
+SUBLAYER_MAP = {'type': 'object', 'additionalProperties': VARIABLE_LIST}
+
+# Fields shared by the createContext and filterContext request bodies.
+SUBSET_PROPERTIES = {
+    'connect': {
+        'type': 'object',
+        'description': 'How rules are combined inside a group (inside) and how groups are combined (outside)',
+        'required': ['inside', 'outside'],
+        'properties': {
+            'inside': {'type': 'string', 'enum': ['AND', 'OR']},
+            'outside': {'type': 'string', 'enum': ['AND', 'OR']},
+        },
+    },
+    'conditions': {
+        'type': 'object',
+        'description': 'Maps each group name to its list of rules',
+        'additionalProperties': {
+            'type': 'array',
+            'items': {
+                'type': 'object',
+                'required': ['column', 'operator', 'value'],
+                'properties': {
+                    'column': {'type': 'string', 'description': 'Variable, as "<name> (<id>)"'},
+                    'operator': {
+                        'type': 'string',
+                        'enum': ['less than (<)', 'more than (>)', 'in', 'equals (=)', 'unequals (!=)', 'in range'],
+                    },
+                    'value': {'description': 'A value, or an object or list of objects holding it under "value"'},
+                },
+            },
+        },
+    },
+    'variables': {**VARIABLE_LIST, 'description': 'Individually selected variables'},
+    'variablesLayers': {**VARIABLE_LIST, 'description': 'Fully selected layers'},
+    'variablesSubLayers': {**SUBLAYER_MAP, 'description': 'Selected subgroups per layer'},
+    'missingnessVariables': {**VARIABLE_LIST, 'description': 'Variables that must not be missing'},
+    'missingnessLayers': {**VARIABLE_LIST, 'description': 'Layers that must not have missing values'},
+    'missingnessSubLayers': {**SUBLAYER_MAP, 'description': 'Subgroups per layer that must not have missing values'},
+}
+
+SUBSET_EXAMPLE = {
+    "connect": {"inside": "AND", "outside": "OR"},
+    "conditions": {
+        "group-0": [
+            {"column": "Sex (x0_sex)", "operator": "equals (=)", "value": {"label": "Male", "value": 1}},
+        ],
+        "group-1": [
+            {
+                "column": "Type of diabetes (x0dm02)",
+                "operator": "in",
+                "value": [
+                    {"label": "Juvenile diabetes (type 1)", "value": 1},
+                    {"label": "Adult diabetes (type 2)", "value": 2},
+                ],
+            },
+        ],
+    },
+    "variables": ["Sex (x0_sex)", "Type of diabetes (x0dm02)"],
+    "variablesLayers": ["phenotype", "metabolite"],
+    "variablesSubLayers": {"phenotype": ["cardio"]},
+    "missingnessVariables": ["Sex (x0_sex)"],
+    "missingnessLayers": ["metabolite"],
+    "missingnessSubLayers": {},
+}
+
 
 context_status_schema = extend_schema(
     summary="Get the status of a context-specific network calculation",
@@ -9,7 +77,7 @@ context_status_schema = extend_schema(
         OpenApiParameter(
             name='csrftoken',
             description='CSRF token for authentication.',
-            required=True,
+            required=False,
             type=OpenApiTypes.STR,
             location=OpenApiParameter.COOKIE,
         ),
@@ -28,6 +96,7 @@ context_status_schema = extend_schema(
         )
     ],
     responses={
+        302: NOT_LOGGED_IN_RESPONSE,
         200: OpenApiResponse(
             description="Successfully retrieved the status of the context\n"
                         "Can either be 'PENDING', 'SUCCESS', 'ERROR' or 'null'.\n"
@@ -59,103 +128,38 @@ create_context_schema = extend_schema(
             description="CSRF token for authentication.",
             type=OpenApiTypes.STR,
         ),
-        OpenApiParameter(
-            name='subset_params',
-            description='Custom filtering parameters as a JSON',
-            required=True,
-            type=OpenApiTypes.OBJECT,
-            location=OpenApiParameter.QUERY,
-            examples=[
-                OpenApiExample(
-                    name="Example of test_params_format",
-                    value={
-                      "connect": {
-                        "inside": "AND",
-                        "outside": "OR"
-                      },
-                      "conditions": {
-                        "group-0": [
-                          {
-                            "column": "Peptic/duodenal ulcer (treated last 12 months) (x0cd03d)",
-                            "operator": "equals (=)",
-                            "value": {
-                              "label": "Yes",
-                              "value": 1
-                            }
-                          },
-                          {
-                            "column": "Sex (x0_sex)",
-                            "operator": "equals (=)",
-                            "value": {
-                              "label": "Male",
-                              "value": 1
-                            }
-                          }
-                        ],
-                        "group-1": [
-                          {
-                            "column": "Type of diabetes (x0dm02)",
-                            "operator": "in",
-                            "value": [
-                              {
-                                "label": "Juvenile diabetes (type 1)",
-                                "value": 1
-                              },
-                              {
-                                "label": "Adult diabetes (type 2)",
-                                "value": 2
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      "contextName": "example",
-                      "variables": [
-                        "Sex (x0_sex)",
-                        "Type of diabetes (x0dm02)"
-                      ],
-                      "variablesLayers": [
-                        "phenotype",
-                        "metabolite"
-                      ],
-                      "variablesSubLayers": {
-                        "phenotype": [
-                          "cardio"
-                        ]
-                      },
-                      "missingnessVariables": [
-                        "Sex (x0_sex)"
-                      ],
-                      "missingnessLayers": [
-                        "metabolite"
-                      ],
-                      "missingnessSubLayers": {},
-                      "tests": {
-                        "catCat": {
-                          "label": "Chi-squared test",
-                          "value": "chi2"
-                        },
-                        "catContM": {
-                          "label": "ANOVA",
-                          "value": "anova"
-                        },
-                        "catContB": {
-                          "label": "T-test",
-                          "value": "ttest"
-                        },
-                        "contCont": {
-                          "label": "Pearson correlation",
-                          "value": "pearson"
-                        }
-                      },
-                      "contextValue": 2
-                    },
-                    description="An example of the filtering parameters passed as a JSON string."
-                )
-            ]
+    ],
+    request={
+        'application/json': {
+            'type': 'object',
+            'required': ['connect', 'conditions', 'contextName', 'contextValue', 'testType', 'correction'],
+            'properties': {
+                **SUBSET_PROPERTIES,
+                'contextName': {'type': 'string', 'description': 'Display name of the context'},
+                'contextValue': {'type': 'integer', 'description': 'Tab the context is shown at'},
+                'testType': {'type': 'string', 'enum': ['parametric', 'nonparametric']},
+                'correction': {'type': 'string', 'enum': ['bh', 'by']},
+            },
+        },
+    },
+    examples=[
+        OpenApiExample(
+            name="Example request body",
+            value={
+                **SUBSET_EXAMPLE,
+                "contextName": "example",
+                "contextValue": 2,
+                "testType": "parametric",
+                "correction": "bh",
+            },
+            request_only=True,
         ),
     ],
     responses={
+        302: NOT_LOGGED_IN_RESPONSE,
+        400: OpenApiResponse(
+            description="The rules or variable selection are invalid, e.g. too few variables remain after filtering",
+        ),
         200: OpenApiResponse(
             description="Context-specific network calculation started successfully",
             examples={
@@ -169,7 +173,7 @@ create_context_schema = extend_schema(
             description=(
                 "Request was not processed due to one of the following reasons:\n"
                 "1. No context parameters were provided.\n"
-                "2. Invalid context parameters were provided."
+                "2. testType or correction is missing or invalid."
             ),
             examples={
                 "No parameters": {
@@ -230,87 +234,23 @@ filter_context_schema = extend_schema(
             description="Session cookie for authentication.",
             type=OpenApiTypes.STR,
         ),
-        OpenApiParameter(
-            name='subset_params',
-            description='Custom filtering parameters as a JSON',
-            required=True,
-            location=OpenApiParameter.QUERY,
-            type=OpenApiTypes.OBJECT,
-            examples=[
-                OpenApiExample(
-                    name="Example of test_params_format",
-                    value={
-                        "connect": {
-                            "inside": "AND",
-                            "outside": "OR"
-                        },
-                        "conditions": {
-                            "group-0": [
-                                {
-                                    "column": "Peptic/duodenal ulcer (treated last 12 months) (x0cd03d)",
-                                    "operator": "equals (=)",
-                                    "value": {
-                                        "label": "Yes",
-                                        "value": 1
-                                    }
-                                },
-                                {
-                                    "column": "Sex (x0_sex)",
-                                    "operator": "equals (=)",
-                                    "value": {
-                                        "label": "Male",
-                                        "value": 1
-                                    }
-                                }
-                            ],
-                            "group-1": [
-                                {
-                                    "column": "Type of diabetes (x0dm02)",
-                                    "operator": "in",
-                                    "value": [
-                                        {
-                                            "label": "Juvenile diabetes (type 1)",
-                                            "value": 1
-                                        },
-                                        {
-                                            "label": "Adult diabetes (type 2)",
-                                            "value": 2
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        "contextName": "example",
-                        "variablesLayers": [
-                            "phenotype",
-                            "metabolite"
-                        ],
-                        "tests": {
-                            "catCat": {
-                                "label": "Chi-squared test",
-                                "value": "chi2"
-                            },
-                            "catContM": {
-                                "label": "ANOVA",
-                                "value": "anova"
-                            },
-                            "catContB": {
-                                "label": "T-test",
-                                "value": "ttest"
-                            },
-                            "contCont": {
-                                "label": "Pearson correlation",
-                                "value": "pearson"
-                            }
-                        },
-                        "contextValue": 2
-                    },
-                    description="An example of the filtering parameters passed as a JSON string."
-                )
-            ]
-        )
+    ],
+    request={
+        'application/json': {
+            'type': 'object',
+            'required': ['connect', 'conditions'],
+            'properties': SUBSET_PROPERTIES,
+        },
+    },
+    examples=[
+        OpenApiExample(
+            name="Example request body",
+            value=SUBSET_EXAMPLE,
+            request_only=True,
+        ),
     ],
     responses={
+        302: NOT_LOGGED_IN_RESPONSE,
         200: OpenApiResponse(
             description="Successfully retrieved the number of patients after subsetting",
             examples={
@@ -346,7 +286,8 @@ filter_context_schema = extend_schema(
 delete_context_schema = extend_schema(
         summary="Delete a context of a user",
         description=(
-                "Delete a context of a user from all related tables given the context value. User must be logged in."
+                "Delete a context of a user from all related tables given the context value. User must be logged in. "
+                'Send the context value as a JSON request body, e.g. {"contextValue": 1}.'
         ),
         parameters=[
             OpenApiParameter(
@@ -362,13 +303,6 @@ delete_context_schema = extend_schema(
                 required=True,
                 description="Session cookie for authentication.",
                 type=OpenApiTypes.STR,
-            ),
-            OpenApiParameter(
-                name='contextValue',
-                description='The value of the context which specifies at which tab it is supposed to be shown.',
-                required=True,
-                type=OpenApiTypes.INT,
-                location=OpenApiParameter.QUERY,
             ),
         ],
         responses={
@@ -386,7 +320,7 @@ delete_context_schema = extend_schema(
                 examples={
                     "application/json": {
                         "status": "error",
-                        "message": "Bad request"
+                        "message": "No contextValue provided."
                     }
                 }
             ),
@@ -453,24 +387,35 @@ retrieve_context_schema = extend_schema(
         summary="Retrieve Contexts for the current user",
         description=(
                 "Get all (for the configured values / tabs [1,MAX_CONTEXT_PER_USER]) Contexts saved in the database "
-                "for the current user using the provided CSRF as user credentials. "
+                "for the current user, based on the session. Tabs without a saved context, and all tabs if the user "
+                "is not logged in, are returned as empty default entries."
         ),
         parameters=[
             OpenApiParameter(
+                name='fields',
+                description='Comma-separated list of fields to return for each context, e.g. contextName,status',
+                required=False,
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+            ),
+            OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token for authentication.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
             OpenApiParameter(
                 name="sessionid",
                 location=OpenApiParameter.COOKIE,
-                required=True,
+                required=False,
                 description="Session cookie for authentication.",
                 type=OpenApiTypes.STR,
             ),
         ],
+        responses={
+            200: OpenApiResponse(description="One entry per tab, under result"),
+        },
     )
 
 
