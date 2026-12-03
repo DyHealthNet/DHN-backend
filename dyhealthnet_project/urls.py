@@ -25,11 +25,10 @@ from network import views
 
 urlpatterns = [
     path("network/", include('network.urls.network_urls')),
-    path("metagraph/", include('network.urls.metagraph_urls')),
-    path("gemini/", include('network.urls.gemini_urls')),
+    path("community-detection/", include('network.urls.community_detection_urls')),
     path("context/", include('network.urls.context_urls')),
     path("modina/", include('network.urls.modina_urls')),
-    path("community-annotation/", include('network.urls.community_annotation_urls')),
+    path("annotation/", include('network.urls.annotation_urls')),
     path("plotting/", include('network.urls.plotting_urls')),
     path("auth/", include('network.urls.authentication_urls')),
     path("general/", include('network.urls.general_urls')),

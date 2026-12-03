@@ -84,6 +84,7 @@ class GetVariablesView(generics.GenericAPIView):
         return response
 
 #TODO is this júnction still needed
+@extend_schema_view(get=colors_schema)
 class GetColorView(generics.GenericAPIView):
     @staticmethod
     def get(request):
@@ -136,6 +137,7 @@ class GetColorView(generics.GenericAPIView):
         return HttpResponse(base + color_html + end)
 
 
+@extend_schema_view(get=network_config_schema)
 class GetNetworkConfigView(generics.GenericAPIView):
     """Exposes read-only network-computation config (currently just the multiple-
     testing correction used to precompute the static network's edges) so the

@@ -3,10 +3,7 @@ import logging
 
 import requests
 from django.conf import settings
-from django.http import JsonResponse, HttpResponseBadRequest
-from rest_framework import generics
-
-from network.queries import query_node_annotation_details
+from django.http import JsonResponse
 
 logger = logging.getLogger('network')
 
@@ -121,34 +118,6 @@ def _build_prompt(node_details):
     return "\n".join(lines)
 
 
-def _build_multi_community_prompt(communities_details):
-    """communities_details: {community_id: [node_detail_dict, ...]}."""
-    lines = [
-        "You are helping annotate the communities/clusters produced by running community detection on a "
-        "multi-omics heterogenous association network. Each node is a gene, phenotype, "
-        "protein, metabolite, or similar omics variable; edges represent associations between them. Below are "
-        "ALL communities from this resolution at once. For EACH community, propose ONE short label (a single "
-        "concise phrase, not a list) and a one-sentence rationale. Synthesize a single overarching theme per "
-        "community even when it spans several biological categories or subgroups -- do not enumerate multiple "
-        "sub-themes or list the distinct subgroups separately within one community's label. If a community truly "
-        "has no coherent theme at all, say so plainly in one short phrase. Since you can see every community together, also make "
-        "the labels mutually distinctive across communities -- avoid giving two different communities the same or "
-        "a near-identical label unless their node sets are genuinely indistinguishable.",
-        "",
-    ]
-    for community_id, node_details in communities_details.items():
-        lines.append(f"Community {community_id} ({len(node_details)} nodes):")
-        lines.extend(_format_node_line(node) for node in node_details)
-        lines.append("")
-    community_ids = ", ".join(f'"{cid}"' for cid in communities_details.keys())
-    lines.append(
-        "Respond with a JSON object of the form "
-        '{"communities": {"<community_id>": {"label": "...", "rationale": "..."}, ...}}, '
-        f"using exactly these community id keys: {community_ids}."
-    )
-    return "\n".join(lines)
-
-
 def _format_enrichment_lines(gprofiler_terms, reactome_pathways, top_n=5):
     """
     Renders a community's top gProfiler terms / Reactome pathways as prompt lines (names only,
@@ -167,12 +136,13 @@ def _format_enrichment_lines(gprofiler_terms, reactome_pathways, top_n=5):
 
 def _build_multi_community_prompt_with_enrichment(communities_details, communities_gprofiler, communities_reactome):
     """
-    Same as _build_multi_community_prompt, but additionally gives each community its top
+    Builds the labeling prompt for all communities at once. Gives each community its top
     g:Profiler terms and Reactome pathways (from network.enrichment.run_gprofiler_multi_query /
     run_reactome_analysis) as grounding evidence, so the label/rationale reflects actual
-    pathway enrichment rather than only node names/descriptions. communities_gprofiler and
-    communities_reactome are {community_id: [...]} -- a community missing from either (or with
-    an empty list) just gets the plain node-list format for that part.
+    pathway enrichment rather than only node names/descriptions. communities_details is
+    {community_id: [node_detail_dict, ...]}; communities_gprofiler and communities_reactome are
+    {community_id: [...]} -- a community missing from either (or with an empty list) just gets
+    the plain node-list format for that part.
     """
     lines = [
         "You are helping annotate the communities/clusters produced by running community detection on a "
@@ -205,89 +175,3 @@ def _build_multi_community_prompt_with_enrichment(communities_details, communiti
         f"using exactly these community id keys: {community_ids}."
     )
     return "\n".join(lines)
-
-
-class GetGeminiLabelView(generics.GenericAPIView):
-    @staticmethod
-    def post(request):
-        # Use DRF's already-parsed request.data rather than request.body: on a DRF
-        # Request object the underlying stream may already be consumed by the time the
-        # view runs, which makes .body raise RawPostDataException.
-        node_ids = request.data.get('node_ids')
-        if not isinstance(node_ids, list) or not node_ids:
-            return HttpResponseBadRequest("node_ids must be a non-empty list of node IDs.")
-
-        not_configured = _require_gemini_configured()
-        if not_configured is not None:
-            return not_configured
-
-        node_details = query_node_annotation_details(node_ids)
-        if not node_details:
-            return HttpResponseBadRequest("None of the provided node_ids were found.")
-
-        prompt = _build_prompt(node_details)
-        logger.info("Requesting Gemini label for %d node(s)", len(node_details))
-
-        try:
-            label_data = _call_gemini(prompt)
-        except GeminiCallError:
-            return JsonResponse({"error": "Could not get a label from Gemini. Please try again."}, status=502)
-
-        return JsonResponse({
-            "label": label_data.get("label", ""),
-            "rationale": label_data.get("rationale", ""),
-        })
-
-
-class GetGeminiClusterLabelsView(generics.GenericAPIView):
-    @staticmethod
-    def post(request):
-        communities = request.data.get('communities')
-        if not isinstance(communities, dict) or not communities:
-            return HttpResponseBadRequest(
-                "communities must be a non-empty object of community_id -> [node_id, ...]."
-            )
-
-        all_node_ids = sorted({
-            node_id
-            for node_ids in communities.values()
-            if isinstance(node_ids, list)
-            for node_id in node_ids
-        })
-        if not all_node_ids:
-            return HttpResponseBadRequest("communities must contain at least one node ID.")
-
-        not_configured = _require_gemini_configured()
-        if not_configured is not None:
-            return not_configured
-
-        node_rows = query_node_annotation_details(all_node_ids)
-        by_id = {row['node_id']: row for row in node_rows}
-
-        communities_details = {}
-        for community_id, node_ids in communities.items():
-            if not isinstance(node_ids, list):
-                continue
-            details = [by_id[node_id] for node_id in node_ids if node_id in by_id]
-            if details:
-                communities_details[community_id] = details
-            else:
-                logger.warning("Community %s had no matching nodes in the database; skipping.", community_id)
-
-        if not communities_details:
-            return HttpResponseBadRequest("None of the provided node_ids were found.")
-
-        prompt = _build_multi_community_prompt(communities_details)
-        logger.info(
-            "Requesting Gemini cluster labels for %d communities (%d nodes total)",
-            len(communities_details), len(all_node_ids),
-        )
-
-        try:
-            label_data = _call_gemini(prompt, timeout=GEMINI_BULK_TIMEOUT_SECONDS)
-        except GeminiCallError:
-            return JsonResponse(
-                {"error": "Could not get community labels from Gemini. Please try again."}, status=502
-            )
-
-        return JsonResponse({"communities": label_data.get("communities", {})})

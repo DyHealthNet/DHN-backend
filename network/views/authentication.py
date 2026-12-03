@@ -39,8 +39,6 @@ class RegisterView(generics.GenericAPIView):
         params = request.data
         username = params['username']
         password = params['password']
-        print(f'username: {username}')
-        print(f'password: {password}')
 
         try:
             User.objects.create_user(username=username, password=password)

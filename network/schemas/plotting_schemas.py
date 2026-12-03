@@ -1,5 +1,11 @@
 from drf_spectacular.utils import extend_schema, OpenApiTypes, OpenApiParameter, OpenApiExample, OpenApiResponse
 
+from network.schemas.shared_parameters import COLORS_PARAMETER, COMPARE_CONTEXT_PARAMETERS, DEFAULT_PARAMETER
+
+CONTEXTS_NOT_FOUND_RESPONSE = OpenApiResponse(
+    description="Two contexts were requested but one or both were not found for the current user",
+)
+
 get_table_schema = extend_schema(
         summary="Returns data statistics to be plotted in the Overview Table",
         description='Returns data counts of the different omics data types found in the cohort. If a sessionid and '
@@ -8,7 +14,7 @@ get_table_schema = extend_schema(
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -31,9 +37,6 @@ get_table_schema = extend_schema(
             200: OpenApiResponse(
                 description="Data statistics returned successfully",
             ),
-            405: OpenApiResponse(
-                description="Context not found",
-            ),
         }
     )
 
@@ -47,7 +50,7 @@ variable_catalog_schema = extend_schema(
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -81,10 +84,13 @@ get_data_schema = extend_schema(
             respective context.
             """,
         parameters=[
+            *COMPARE_CONTEXT_PARAMETERS,
+            COLORS_PARAMETER,
+            DEFAULT_PARAMETER,
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -125,6 +131,7 @@ get_data_schema = extend_schema(
             )
         ],
         responses={
+            404: CONTEXTS_NOT_FOUND_RESPONSE,
             200: OpenApiResponse(
                 description="Data returned successfully",
             ),
@@ -142,12 +149,15 @@ get_data_schema = extend_schema(
 get_bar_count_schema = extend_schema(
         summary="Returns the count for the given variables x grouped by c (optional) to produce a Variable Count "
                 "Bar Plot",
-        description="""Returns averaged data for the given variables x (e.g. time) in JSON format to produce a 
+        description="""Returns count data for the given variable x (e.g. sex) in JSON format to produce a 
             Variable Count Bar Plot. The optional parameter c (e.g. sex) allows for comparisons between different groups 
             such as males and females. If a sessionid and contextValue is provided, the data will be filtered by the
             respective context.
             """,
         parameters=[
+            *COMPARE_CONTEXT_PARAMETERS,
+            COLORS_PARAMETER,
+            DEFAULT_PARAMETER,
             OpenApiParameter(
                 name='x',
                 description='variable x',
@@ -173,7 +183,61 @@ get_bar_count_schema = extend_schema(
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
+                required=False,
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.COOKIE,
+            ),
+            OpenApiParameter(
+                name="sessionid",
+                location=OpenApiParameter.COOKIE,
+                required=False,
+                description="Session cookie for authentication.",
+                type=OpenApiTypes.STR,
+            ),
+            OpenApiParameter(
+                name='contextValue',
+                description='The value of the context which specifies at which tab it is supposed to be shown.',
+                required=False,
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+            ),
+        ],
+        responses={
+            404: CONTEXTS_NOT_FOUND_RESPONSE,
+            200: OpenApiResponse(
+                description="Data returned successfully",
+            ),
+            405: OpenApiResponse(
+                description="The data could not be returned, possible errors:\n"
+                            "- No appropriate context found\n"
+                            "- x is not valid\n"
+                            "- x2 is not valid or the same as x\n"
+                            "- c is not valid\n"
+                            "- x and c are the same"
+            )
+        }
+    )
+
+get_pie_count_schema = extend_schema(
+        summary="Returns the count for the given variable x to produce a Pie Chart",
+        description="""Returns count data for the given variable x (e.g. sex) in JSON format to produce a 
+            Variable Pie Plot. If a sessionid and contextValue is provided, the data will be filtered by the
+            respective context.
+            """,
+        parameters=[
+            COLORS_PARAMETER,
+            DEFAULT_PARAMETER,
+            OpenApiParameter(
+                name='x',
+                description='variable x',
                 required=True,
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+            ),
+            OpenApiParameter(
+                name='csrftoken',
+                description='The CSRF token provided in the request header.',
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -199,60 +263,7 @@ get_bar_count_schema = extend_schema(
             405: OpenApiResponse(
                 description="The data could not be returned, possible errors:\n"
                             "- No appropriate context found\n"
-                            "- x is not valid\n"
-                            "- x2 is not valid or the same as x\n"
-                            "- c is not valid\n"
-                            "- x and c are the same"
-            )
-        }
-    )
-
-get_pie_count_schema = extend_schema(
-        summary="Returns the count for the given variable x to produce a Pie Chart"
-                "Pie Plot",
-        description="""Returns count data for the given variable x (e.g. sex) in JSON format to produce a 
-            Variable Pie Plot. If a sessionid and contextValue is provided, the data will be filtered by the
-            respective context.
-            """,
-        parameters=[
-            OpenApiParameter(
-                name='x',
-                description='variable x',
-                required=True,
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-            ),
-            OpenApiParameter(
-                name='csrftoken',
-                description='The CSRF token provided in the request header.',
-                required=True,
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.COOKIE,
-            ),
-            OpenApiParameter(
-                name="sessionid",
-                location=OpenApiParameter.COOKIE,
-                required=False,
-                description="Session cookie for authentication.",
-                type=OpenApiTypes.STR,
-            ),
-            OpenApiParameter(
-                name='contextValue',
-                description='The value of the context which specifies at which tab it is supposed to be shown.',
-                required=False,
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-            ),
-        ],
-        responses={
-            200: OpenApiResponse(
-                description="Data returned successfully",
-            ),
-            405: OpenApiResponse(
-                description="The data could not be returned, possible errors:\n"
-                            "- No appropriate context found\n"
-                            "- x is not valid\n"
-                            "- c is not valid"
+                            "- x is not valid"
             )
         }
     )
@@ -267,6 +278,9 @@ get_box_plot_schema = extend_schema(
             the respective context.
             """,
         parameters=[
+            *COMPARE_CONTEXT_PARAMETERS,
+            COLORS_PARAMETER,
+            DEFAULT_PARAMETER,
             OpenApiParameter(
                 name='x',
                 description='variable x',
@@ -291,7 +305,7 @@ get_box_plot_schema = extend_schema(
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -311,6 +325,7 @@ get_box_plot_schema = extend_schema(
             ),
         ],
         responses={
+            404: CONTEXTS_NOT_FOUND_RESPONSE,
             200: OpenApiResponse(
                 description="Data returned successfully",
             ),
@@ -330,15 +345,18 @@ get_density_plot_schema = extend_schema(
                 "Density Plot",
         description="""Returns gaussian kde density values for the given variable x (e.g. bmi) in JSON format 
             to produce a Density Plot. The optional parameter c (e.g. sex) allows for comparisons between different 
-            groups such as males and females and the optional parameter bandwidth allows adjusting the smoothness of 
+            groups such as males and females and the parameter bandwidth allows adjusting the smoothness of 
             the curves. If a sessionid and contextValue is provided, the data will be filtered by the respective 
             context.
             """,
         parameters=[
+            *COMPARE_CONTEXT_PARAMETERS,
+            COLORS_PARAMETER,
+            DEFAULT_PARAMETER,
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -374,12 +392,13 @@ get_density_plot_schema = extend_schema(
                 name='bandwidth',
                 description='bandwidth is used to scale the standard deviation of the kernel, it expects a positive '
                             'float while a higher number results in a smoother curve',
-                required=False,
+                required=True,
                 type=OpenApiTypes.FLOAT,
                 location=OpenApiParameter.QUERY,
             ),
         ],
         responses={
+            404: CONTEXTS_NOT_FOUND_RESPONSE,
             200: OpenApiResponse(
                 description="Data returned successfully",
             ),
@@ -387,7 +406,8 @@ get_density_plot_schema = extend_schema(
                 description="The data could not be returned, possible errors:\n"
                             "- No appropriate context found\n"
                             "- x is not valid\n"
-                            "- c is not valid"
+                            "- c is not valid\n"
+                            "- x and c are the same"
             )
         }
     )
@@ -398,6 +418,7 @@ heatmap_schema = extend_schema(
         description="""Returns contingency table for the given categorical variables x (e.g. sex) and y (e.g. desease 
             stage) for plotting a Heatmap in JSON format. """,
         parameters=[
+            DEFAULT_PARAMETER,
             OpenApiParameter(
                 name='x',
                 description='variable x',
@@ -415,7 +436,7 @@ heatmap_schema = extend_schema(
             OpenApiParameter(
                 name='csrftoken',
                 description='The CSRF token provided in the request header.',
-                required=True,
+                required=False,
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.COOKIE,
             ),
@@ -441,8 +462,7 @@ heatmap_schema = extend_schema(
             405: OpenApiResponse(
                 description="The data could not be returned, possible errors:\n"
                             "- No appropriate context found\n"
-                            "- x and y are not valid\n"
-                            "- x and y are the same"
+                            "- x and y are not valid"
             )
         }
     )

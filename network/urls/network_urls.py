@@ -2,6 +2,7 @@ from django.urls import path
 import network.views.network as views
 
 urlpatterns = [
+    path("api/getFullNetwork/", views.GetFullNetworkView.as_view(), name="get_full_network"),
     path("api/getNetwork/", views.GetNetworkView.as_view(), name="get_network"),
     path("api/getNetworkContext/", views.GetNetworkContextView.as_view(), name="get_network_context"),
     path("api/getGroupNetwork/", views.GetGroupNetworkView.as_view(), name="get_group_network"),

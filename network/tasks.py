@@ -15,7 +15,7 @@ from network.enrichment import (
     extract_protein_accessions, resolve_metabolite_chebi_ids,
     run_gprofiler_multi_query, run_reactome_analysis,
 )
-from network.views.gemini import _call_gemini, _build_multi_community_prompt_with_enrichment, GEMINI_BULK_TIMEOUT_SECONDS
+from network.gemini import _call_gemini, _build_multi_community_prompt_with_enrichment, GEMINI_BULK_TIMEOUT_SECONDS
 from modina.context_net_inference import compute_context_scores
 from modina.diff_net_construction import compute_diff_network
 from modina.edge_filtering import filter as modina_filter, filter_differential
